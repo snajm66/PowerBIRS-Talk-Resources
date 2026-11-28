@@ -1,0 +1,207 @@
+Total Customers = 
+DISTINCTCOUNT(Customers[CustomerID])
+==================================================
+
+Completed Transactions =
+CALCULATE(
+    DISTINCTCOUNT(Transactions[TransactionID]),
+    Transactions[TransactionStatus] = "Completed"
+)
+==================================================-
+Customer Transaction Value = 
+CALCULATE(
+    SUM(Transactions[TransactionAmount]),
+    Transactions[TransactionStatus] = "Completed"
+)
+
+==================================================
+"PKR " #,##0.00
+==================================================
+Last Transaction Date =
+CALCULATE(
+    MAX(Transactions[TransactionDate]),
+    Transactions[TransactionStatus] = "Completed",
+    REMOVEFILTERS('Calendar')
+)
+
+===================================================
+Days Since Last Transaction = 
+VAR vLastTxnDate = [Last Transaction Date]
+VAR vAsOfDate = MAX('Calendar'[Date])
+RETURN
+IF(
+    NOT ISBLANK(vLastTxnDate),
+    DATEDIFF(vLastTxnDate, vAsOfDate, DAY)
+)
+
+===================================================
+Customer Transaction Frequency =
+[Completed Transactions]
+
+===================================================
+First Transaction Date =
+VAR vAsOfDate = MAX('Calendar'[Date])
+RETURN
+CALCULATE(
+    MIN(Transactions[TransactionDate]),
+    Transactions[TransactionStatus] = "Completed",
+    REMOVEFILTERS('Calendar'),
+    FILTER(
+        ALL(Transactions[TransactionDate]),
+        Transactions[TransactionDate] <= vAsOfDate
+    )
+)
+
+===================================================
+First Transaction Date Display =
+VAR vFirstDate = [First Transaction Date]
+RETURN
+IF(
+    NOT ISBLANK(vFirstDate),
+    FORMAT(vFirstDate, "dd-MMM-yyyy")
+)
+
+===================================================
+Historical Customer Transaction Value =
+VAR vAsOfDate =
+    MAX('Calendar'[Date])
+RETURN
+CALCULATE(
+    SUM(Transactions[TransactionAmount]),
+    Transactions[TransactionStatus] = "Completed",
+    REMOVEFILTERS('Calendar'),
+    FILTER(
+        ALL(Transactions[TransactionDate]),
+        Transactions[TransactionDate] <= vAsOfDate
+    )
+)
+
+===================================================
+Customer Segment =
+VAR vAsOfDate =
+    MAX('Calendar'[Date])
+
+VAR vLastTxnDate =
+    CALCULATE(
+        MAX(Transactions[TransactionDate]),
+        Transactions[TransactionStatus] = "Completed",
+        REMOVEFILTERS('Calendar'),
+        FILTER(
+            ALL(Transactions[TransactionDate]),
+            Transactions[TransactionDate] <= vAsOfDate
+        )
+    )
+
+VAR vFirstTxnDate =
+    CALCULATE(
+        MIN(Transactions[TransactionDate]),
+        Transactions[TransactionStatus] = "Completed",
+        REMOVEFILTERS('Calendar'),
+        FILTER(
+            ALL(Transactions[TransactionDate]),
+            Transactions[TransactionDate] <= vAsOfDate
+        )
+    )
+
+VAR vTxnCount =
+    CALCULATE(
+        DISTINCTCOUNT(Transactions[TransactionID]),
+        Transactions[TransactionStatus] = "Completed",
+        REMOVEFILTERS('Calendar'),
+        FILTER(
+            ALL(Transactions[TransactionDate]),
+            Transactions[TransactionDate] <= vAsOfDate
+        )
+    )
+
+VAR vTxnValue =
+    CALCULATE(
+        SUM(Transactions[TransactionAmount]),
+        Transactions[TransactionStatus] = "Completed",
+        REMOVEFILTERS('Calendar'),
+        FILTER(
+            ALL(Transactions[TransactionDate]),
+            Transactions[TransactionDate] <= vAsOfDate
+        )
+    )
+
+VAR vDaysSinceLast =
+    IF(
+        NOT ISBLANK(vLastTxnDate),
+        DATEDIFF(vLastTxnDate, vAsOfDate, DAY)
+    )
+
+RETURN
+SWITCH(
+    TRUE(),
+
+    ISBLANK(vLastTxnDate), "No Activity",
+
+    vFirstTxnDate >= vAsOfDate - 30,
+        "New",
+
+    vDaysSinceLast > 180,
+        "Dormant",
+
+    vDaysSinceLast <= 90
+        && vTxnValue >= 500000,
+        "High Value",
+
+    vDaysSinceLast <= 90
+        && vTxnCount >= 12,
+        "Regular",
+
+    "Occasional"
+)
+==============================================================
+Create a table in Modeling:-
+----------------------------
+Customer Segments =
+DATATABLE(
+    "Segment", STRING,
+    {
+        {"New"},
+        {"High Value"},
+        {"Regular"},
+        {"Occasional"},
+        {"Dormant"},
+        {"No Activity"}
+    }
+)
+
+================================================================
+Customers in Segment =
+VAR vSelectedSegment =
+    SELECTEDVALUE('Customer Segments'[Segment])
+
+RETURN
+COUNTROWS(
+    FILTER(
+        ALL(Customers[CustomerID]),
+        [Customer Segment] = vSelectedSegment
+    )
+)
+================================================================
+Customer Contribution % =
+DIVIDE(
+    [Historical Customer Transaction Value],
+    CALCULATE(
+        [Historical Customer Transaction Value],
+        REMOVEFILTERS(Customers)
+    ),
+    0
+)
+
+=============================================================
+Customer Value by Segment =
+VAR vSelectedSegment =
+    SELECTEDVALUE('Customer Segments'[Segment])
+
+RETURN
+SUMX(
+    FILTER(
+        ALL(Customers[CustomerID]),
+        [Customer Segment] = vSelectedSegment
+    ),
+    [Historical Customer Transaction Value]
+)
