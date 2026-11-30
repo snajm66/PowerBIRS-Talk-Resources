@@ -1,0 +1,99 @@
+Total Complaints =
+DISTINCTCOUNT(
+    Fact_Complaints[ComplaintID]
+)
+====================================
+Closed Complaints =
+CALCULATE(
+    [Total Complaints],
+    Fact_Complaints[ComplaintStatus] = "Closed"
+)
+================================================
+Open Complaints =
+CALCULATE(
+    [Total Complaints],
+    Fact_Complaints[ComplaintStatus] <> "Closed"
+)
+==================================================
+Resolution Rate =
+DIVIDE(
+    [Closed Complaints],
+    [Total Complaints],
+    0
+)
+=============================
+SLA Eligible Complaints =
+CALCULATE(
+    [Total Complaints],
+    Fact_Complaints[IsSLAEligible] = TRUE()
+)
+==================================================
+SLA Compliant Complaints =
+CALCULATE(
+    [Total Complaints],
+    Fact_Complaints[IsSLAEligible] = TRUE(),
+    Fact_Complaints[IsSLABreached] = FALSE()
+)
+==================================================
+SLA Compliance % =
+DIVIDE(
+    [SLA Compliant Complaints],
+    [SLA Eligible Complaints],
+    0
+)
+=========================================
+Average Resolution Hours =
+CALCULATE(
+    AVERAGE(Fact_Complaints[ResolutionHours]),
+    Fact_Complaints[ComplaintStatus] = "Closed"
+)
+=======================================================
+Format as Percentage, with 1 decimal place
+------------------------------------------
+First Contact Resolution % =
+DIVIDE(
+    CALCULATE(
+        [Total Complaints],
+        Fact_Complaints[IsSLAEligible] = TRUE(),
+        Fact_Complaints[IsFirstContactResolved] = TRUE()
+    ),
+    [SLA Eligible Complaints],
+    0
+)
+==========================================================
+Formatting: Decimal number, 2 decimal places
+--------------------------------------------
+Average Satisfaction Rating =
+AVERAGE(
+    Fact_CustomerSurvey[SatisfactionRating]
+)
+===========================================================
+Formatting: Whole number, 0 decimal places
+------------------------------------------
+NPS Score =
+VAR Promoters =
+    CALCULATE(
+        COUNTROWS(Fact_CustomerSurvey),
+        Fact_CustomerSurvey[NPSRating] >= 9
+    )
+VAR Detractors =
+    CALCULATE(
+        COUNTROWS(Fact_CustomerSurvey),
+        Fact_CustomerSurvey[NPSRating] <= 6
+    )
+VAR TotalResponses =
+    COUNT(Fact_CustomerSurvey[NPSRating])
+RETURN
+    DIVIDE(
+        Promoters - Detractors,
+        TotalResponses,
+        0
+    ) * 100
+=====================================================
+Survey Responses =
+COUNTROWS(
+    Fact_CustomerSurvey
+)
+
+============================================
+
