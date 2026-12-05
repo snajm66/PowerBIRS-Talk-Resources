@@ -1,0 +1,259 @@
+PEB BANKING ANALYTICS
+DAX MEASURES REFERENCE
+Banking Products Performance & Profitability Dashboard
+Power BI Report Server Desktop
+
+IMPORTANT
+This is a consolidated reconstruction of the measures discussed for this dashboard.
+The exact original DAX formula text was not available in the current conversation record.
+The formulas below use the recorded model/table names and measure purposes. Verify the
+source column names in your SQL tables before pasting these formulas into Power BI.
+
+MODEL TABLES
+- 'dw DimDate'
+- 'dw DimBranch'
+- 'dw DimProduct'
+- 'dw DimSegment'
+- 'dw FactProductMonthly'
+- 'dw FactFinancingMonthly'
+- 'dw FactProductTargetMonthly'
+- '_Measures' (measure storage table)
+
+ASSUMED FACT COLUMNS
+FactProductMonthly:
+InterestRevenue, FeeIncome, FundingCost, OperatingCost, ImpairmentCharge,
+DepositBalance, ActiveCustomers, NewAccounts, MonthDateKey
+
+FactFinancingMonthly:
+FinancingOutstanding, NPLAmount, MonthDateKey
+
+FactProductTargetMonthly:
+RevenueTarget, MonthDateKey
+
+Dimension columns:
+'dw DimDate'[FullDate]
+'dw DimProduct'[ProductCategory]
+
+The model relationships filter the fact tables. DimSegment is related to
+FactProductMonthly and FactFinancingMonthly, but not to FactProductTargetMonthly.
+
+============================================================
+1. INTEREST REVENUE
+Purpose: Total interest revenue in the current filter context.
+============================================================
+Interest Revenue =
+SUM ( 'dw FactProductMonthly'[InterestRevenue] )
+
+============================================================
+2. FEE INCOME
+Purpose: Total fee income in the current filter context.
+============================================================
+Fee Income =
+SUM ( 'dw FactProductMonthly'[FeeIncome] )
+
+============================================================
+3. TOTAL REVENUE
+Purpose: Interest revenue plus fee income.
+============================================================
+Total Revenue =
+[Interest Revenue] + [Fee Income]
+
+============================================================
+4. FUNDING COST
+Purpose: Total funding cost in the current filter context.
+============================================================
+Funding Cost =
+SUM ( 'dw FactProductMonthly'[FundingCost] )
+
+============================================================
+5. OPERATING COST
+Purpose: Total operating cost in the current filter context.
+============================================================
+Operating Cost =
+SUM ( 'dw FactProductMonthly'[OperatingCost] )
+
+============================================================
+6. IMPAIRMENT CHARGE
+Purpose: Total impairment charge in the current filter context.
+============================================================
+Impairment Charge =
+SUM ( 'dw FactProductMonthly'[ImpairmentCharge] )
+
+============================================================
+7. NET CONTRIBUTION
+Purpose: Revenue less funding, operating and impairment costs.
+============================================================
+Net Contribution =
+[Total Revenue]
+    - [Funding Cost]
+    - [Operating Cost]
+    - [Impairment Charge]
+
+============================================================
+8. PROFIT MARGIN %
+Purpose: Net contribution as a percentage of total revenue.
+============================================================
+Profit Margin % =
+DIVIDE ( [Net Contribution], [Total Revenue], 0 )
+
+============================================================
+9. TOTAL DEPOSITS
+Purpose: Latest available month-end deposit balance. Only products in the
+Deposits category are included.
+============================================================
+Total Deposits =
+VAR LatestMonth =
+    CALCULATE (
+        MAX ( 'dw FactProductMonthly'[MonthDateKey] ),
+        REMOVEFILTERS ( 'dw DimDate' )
+    )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactProductMonthly'[DepositBalance] ),
+        'dw DimProduct'[ProductCategory] = "Deposits",
+        'dw FactProductMonthly'[MonthDateKey] = LatestMonth
+    )
+
+============================================================
+10. FINANCING OUTSTANDING
+Purpose: Financing outstanding at the latest available month-end.
+============================================================
+Financing Outstanding =
+VAR LatestMonth =
+    CALCULATE (
+        MAX ( 'dw FactFinancingMonthly'[MonthDateKey] ),
+        REMOVEFILTERS ( 'dw DimDate' )
+    )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactFinancingMonthly'[FinancingOutstanding] ),
+        'dw FactFinancingMonthly'[MonthDateKey] = LatestMonth
+    )
+
+============================================================
+11. ACTIVE CUSTOMERS
+Purpose: Latest-month total of active product-customer relationships.
+This is not necessarily a unique bank-wide customer count.
+============================================================
+Active Customers =
+VAR LatestMonth =
+    CALCULATE (
+        MAX ( 'dw FactProductMonthly'[MonthDateKey] ),
+        REMOVEFILTERS ( 'dw DimDate' )
+    )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactProductMonthly'[ActiveCustomers] ),
+        'dw FactProductMonthly'[MonthDateKey] = LatestMonth
+    )
+
+============================================================
+12. NEW ACCOUNTS
+Purpose: New accounts summed over the selected period.
+============================================================
+New Accounts =
+SUM ( 'dw FactProductMonthly'[NewAccounts] )
+
+============================================================
+13. REVENUE TARGET
+Purpose: Total revenue target in the current filter context.
+============================================================
+Revenue Target =
+SUM ( 'dw FactProductTargetMonthly'[RevenueTarget] )
+
+============================================================
+14. REVENUE ACHIEVEMENT %
+Purpose: Actual revenue divided by revenue target.
+============================================================
+Revenue Achievement % =
+DIVIDE ( [Total Revenue], [Revenue Target], 0 )
+
+============================================================
+15. REVENUE PREVIOUS YEAR
+Purpose: Total revenue for the comparable prior-year period.
+============================================================
+Revenue Previous Year =
+CALCULATE (
+    [Total Revenue],
+    SAMEPERIODLASTYEAR ( 'dw DimDate'[FullDate] )
+)
+
+============================================================
+16. REVENUE YOY GROWTH %
+Purpose: Percentage change in revenue compared with the prior-year period.
+============================================================
+Revenue YoY Growth % =
+DIVIDE (
+    [Total Revenue] - [Revenue Previous Year],
+    [Revenue Previous Year],
+    0
+)
+
+============================================================
+17. NPL RATIO %
+Purpose: NPL amount divided by financing outstanding, using the latest
+available financing snapshot.
+============================================================
+NPL Ratio % =
+VAR LatestMonth =
+    CALCULATE (
+        MAX ( 'dw FactFinancingMonthly'[MonthDateKey] ),
+        REMOVEFILTERS ( 'dw DimDate' )
+    )
+VAR LatestNPL =
+    CALCULATE (
+        SUM ( 'dw FactFinancingMonthly'[NPLAmount] ),
+        'dw FactFinancingMonthly'[MonthDateKey] = LatestMonth
+    )
+VAR LatestFinancing =
+    CALCULATE (
+        SUM ( 'dw FactFinancingMonthly'[FinancingOutstanding] ),
+        'dw FactFinancingMonthly'[MonthDateKey] = LatestMonth
+    )
+RETURN
+    DIVIDE ( LatestNPL, LatestFinancing, 0 )
+
+============================================================
+DISPLAY MEASURES — VALUES IN MILLIONS
+============================================================
+
+18. REVENUE (MN)
+Revenue (Mn) =
+DIVIDE ( [Total Revenue], 1000000, 0 )
+
+19. NET CONTRIBUTION (MN)
+Net Contribution (Mn) =
+DIVIDE ( [Net Contribution], 1000000, 0 )
+
+20. FUNDING (MN)
+Funding (Mn) =
+DIVIDE ( [Funding Cost], 1000000, 0 )
+
+21. OPERATING (MN)
+Operating (Mn) =
+DIVIDE ( [Operating Cost], 1000000, 0 )
+
+22. REVENUE TARGET (MN)
+Revenue Target (Mn) =
+DIVIDE ( [Revenue Target], 1000000, 0 )
+
+23. DEPOSITS (MN)
+Deposits (Mn) =
+DIVIDE ( [Total Deposits], 1000000, 0 )
+
+24. FINANCING (MN)
+Financing (Mn) =
+DIVIDE ( [Financing Outstanding], 1000000, 0 )
+
+============================================================
+VALIDATION FIGURES RECORDED FOR THE SIMULATED TUTORIAL DATA
+============================================================
+Total Deposits: PKR 5,966,106,278.88 (approximately PKR 5.97B)
+Financing Outstanding: PKR 1,975,086,562.56 (approximately PKR 1.98B)
+Total Revenue: PKR 2,874,865,013.69 (approximately PKR 2,874.87M)
+Net Contribution: PKR 1,063,737,800.15 (approximately PKR 1,063.74M)
+Profit Margin: 37.00%
+
+These are illustrative simulated-data results, not actual bank results.
+
+END OF REFERENCE
