@@ -1,0 +1,579 @@
+/*========================================================
+  PROJECT: Corporate Banking Portfolio & Exposure
+  DATABASE: PEB_CorporateBanking
+  SERVER: SYED-NAJ\SQLEXPRESS
+========================================================*/
+
+USE master;
+GO
+
+IF DB_ID(N'PEB_CorporateBanking') IS NULL
+BEGIN
+    CREATE DATABASE PEB_CorporateBanking;
+END;
+GO
+
+USE PEB_CorporateBanking;
+GO
+
+IF SCHEMA_ID(N'dw') IS NULL
+BEGIN
+    EXEC(N'CREATE SCHEMA dw AUTHORIZATION dbo;');
+END;
+GO
+
+=======================================================/
+CREATE TABLE dw.DimDate
+(
+    DateKey         INT          NOT NULL,
+    FullDate        DATE         NOT NULL,
+    CalendarYear    SMALLINT     NOT NULL,
+    QuarterNumber   TINYINT      NOT NULL,
+    QuarterName     VARCHAR(2)   NOT NULL,
+    MonthNumber     TINYINT      NOT NULL,
+    MonthName       VARCHAR(20)  NOT NULL,
+    MonthShortName  CHAR(3)      NOT NULL,
+    MonthYear       CHAR(7)      NOT NULL,
+    MonthStartDate  DATE         NOT NULL,
+    MonthEndDate    DATE         NOT NULL,
+    DayOfMonth      TINYINT      NOT NULL,
+    DayName         VARCHAR(15)  NOT NULL,
+    IsWeekend       BIT          NOT NULL,
+    IsMonthEnd      BIT          NOT NULL,
+
+    CONSTRAINT PK_DimDate
+        PRIMARY KEY CLUSTERED (DateKey),
+
+    CONSTRAINT UQ_DimDate_FullDate
+        UNIQUE (FullDate),
+
+    CONSTRAINT CK_DimDate_DateKey
+        CHECK (DateKey BETWEEN 20230101 AND 20261231),
+
+    CONSTRAINT CK_DimDate_MonthNumber
+        CHECK (MonthNumber BETWEEN 1 AND 12),
+
+    CONSTRAINT CK_DimDate_QuarterNumber
+        CHECK (QuarterNumber BETWEEN 1 AND 4),
+
+    CONSTRAINT CK_DimDate_DayOfMonth
+        CHECK (DayOfMonth BETWEEN 1 AND 31)
+);
+GO
+=======================================================/
+CREATE TABLE dw.DimIndustry
+(
+    IndustryKey     INT IDENTITY(1,1) NOT NULL,
+    IndustryCode    VARCHAR(20)       NOT NULL,
+    IndustryName    VARCHAR(100)      NOT NULL,
+    SectorGroup     VARCHAR(100)      NULL,
+    IndustryStatus  VARCHAR(20)       NOT NULL
+        CONSTRAINT DF_DimIndustry_Status DEFAULT ('Active'),
+
+    CONSTRAINT PK_DimIndustry
+        PRIMARY KEY CLUSTERED (IndustryKey),
+
+    CONSTRAINT UQ_DimIndustry_Code
+        UNIQUE (IndustryCode),
+
+    CONSTRAINT UQ_DimIndustry_Name
+        UNIQUE (IndustryName),
+
+    CONSTRAINT CK_DimIndustry_Status
+        CHECK (IndustryStatus IN ('Active', 'Inactive'))
+);
+GO
+=======================================================/
+CREATE TABLE dw.DimBranch
+(
+    BranchKey      INT IDENTITY(1,1) NOT NULL,
+    BranchCode     VARCHAR(20)       NOT NULL,
+    BranchName     VARCHAR(120)      NOT NULL,
+    City           VARCHAR(80)       NOT NULL,
+    Province       VARCHAR(80)       NOT NULL,
+    Region         VARCHAR(80)       NOT NULL,
+    BranchStatus   VARCHAR(20)       NOT NULL
+        CONSTRAINT DF_DimBranch_Status DEFAULT ('Active'),
+
+    CONSTRAINT PK_DimBranch
+        PRIMARY KEY CLUSTERED (BranchKey),
+
+    CONSTRAINT UQ_DimBranch_Code
+        UNIQUE (BranchCode),
+
+    CONSTRAINT CK_DimBranch_Status
+        CHECK (BranchStatus IN ('Active', 'Inactive'))
+);
+GO
+=======================================================/
+CREATE TABLE dw.DimRelationshipManager
+(
+    RMKey          INT IDENTITY(1,1) NOT NULL,
+    RMCode         VARCHAR(20)       NOT NULL,
+    RMName         VARCHAR(120)      NOT NULL,
+    RMTeam         VARCHAR(80)       NOT NULL,
+    SeniorityLevel VARCHAR(40)       NULL,
+    RMStatus       VARCHAR(20)       NOT NULL
+        CONSTRAINT DF_DimRM_Status DEFAULT ('Active'),
+
+    CONSTRAINT PK_DimRelationshipManager
+        PRIMARY KEY CLUSTERED (RMKey),
+
+    CONSTRAINT UQ_DimRM_Code
+        UNIQUE (RMCode),
+
+    CONSTRAINT CK_DimRM_Status
+        CHECK (RMStatus IN ('Active', 'Inactive'))
+);
+GO
+=======================================================/
+CREATE TABLE dw.DimCustomer
+(
+    CustomerKey       INT IDENTITY(1,1) NOT NULL,
+    CustomerID        VARCHAR(30)       NOT NULL,
+    CustomerName      VARCHAR(150)      NOT NULL,
+    CustomerType      VARCHAR(30)       NOT NULL,
+    RegistrationNo    VARCHAR(50)       NULL,
+    TaxRegistrationNo VARCHAR(50)       NULL,
+    OnboardingDate    DATE              NOT NULL,
+    CustomerStatus    VARCHAR(20)       NOT NULL
+        CONSTRAINT DF_DimCustomer_Status DEFAULT ('Active'),
+    City              VARCHAR(80)       NULL,
+    Province          VARCHAR(80)       NULL,
+
+    CONSTRAINT PK_DimCustomer
+        PRIMARY KEY CLUSTERED (CustomerKey),
+
+    CONSTRAINT UQ_DimCustomer_CustomerID
+        UNIQUE (CustomerID),
+
+    CONSTRAINT CK_DimCustomer_Type
+        CHECK (CustomerType IN
+            ('Corporate', 'SME', 'Commercial')),
+
+    CONSTRAINT CK_DimCustomer_Status
+        CHECK (CustomerStatus IN
+            ('Active', 'Inactive', 'Closed'))
+);
+GO
+=======================================================/
+CREATE TABLE dw.DimFacility
+(
+    FacilityKey      INT IDENTITY(1,1) NOT NULL,
+    FacilityID       VARCHAR(30)       NOT NULL,
+    FacilityName     VARCHAR(120)      NOT NULL,
+    FacilityType     VARCHAR(30)       NOT NULL,
+    ProductCategory  VARCHAR(60)       NOT NULL,
+    CurrencyCode     CHAR(3)           NOT NULL
+        CONSTRAINT DF_DimFacility_Currency DEFAULT ('PKR'),
+    StartDate        DATE              NOT NULL,
+    MaturityDate     DATE              NOT NULL,
+    FacilityStatus   VARCHAR(20)       NOT NULL
+        CONSTRAINT DF_DimFacility_Status DEFAULT ('Active'),
+
+    CONSTRAINT PK_DimFacility
+        PRIMARY KEY CLUSTERED (FacilityKey),
+
+    CONSTRAINT UQ_DimFacility_FacilityID
+        UNIQUE (FacilityID),
+
+    CONSTRAINT CK_DimFacility_Type
+        CHECK (FacilityType IN ('Funded', 'Non-Funded')),
+
+    CONSTRAINT CK_DimFacility_Status
+        CHECK (FacilityStatus IN
+            ('Active', 'Matured', 'Cancelled', 'Closed')),
+
+    CONSTRAINT CK_DimFacility_Dates
+        CHECK (MaturityDate >= StartDate)
+);
+GO
+=======================================================/
+CREATE TABLE dw.DimRiskRating
+(
+    RiskRatingKey  INT IDENTITY(1,1) NOT NULL,
+    RiskRating     VARCHAR(10)       NOT NULL,
+    RiskCategory   VARCHAR(30)       NOT NULL,
+    RiskDescription VARCHAR(150)     NULL,
+    RiskSortOrder  TINYINT           NOT NULL,
+
+    CONSTRAINT PK_DimRiskRating
+        PRIMARY KEY CLUSTERED (RiskRatingKey),
+
+    CONSTRAINT UQ_DimRiskRating_Rating
+        UNIQUE (RiskRating),
+
+    CONSTRAINT CK_DimRiskRating_Category
+        CHECK (RiskCategory IN
+            ('Low', 'Moderate', 'High', 'Very High'))
+);
+GO
+=======================================================/
+CREATE TABLE dw.FactFacilitySnapshot
+(
+    SnapshotKey        BIGINT IDENTITY(1,1) NOT NULL,
+    DateKey            INT               NOT NULL,
+    FacilityKey        INT               NOT NULL,
+    CustomerKey        INT               NOT NULL,
+    IndustryKey        INT               NOT NULL,
+    BranchKey          INT               NOT NULL,
+    RMKey              INT               NOT NULL,
+    RiskRatingKey      INT               NOT NULL,
+
+    ApprovedLimit      DECIMAL(18,2)     NOT NULL,
+    FundedOutstanding  DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FFS_Funded DEFAULT (0),
+    NonFundedUtilised  DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FFS_NonFunded DEFAULT (0),
+    OverdueAmount      DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FFS_Overdue DEFAULT (0),
+    NPLAmount          DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FFS_NPL DEFAULT (0),
+
+    CONSTRAINT PK_FactFacilitySnapshot
+        PRIMARY KEY CLUSTERED (SnapshotKey),
+
+    CONSTRAINT UQ_FactFacilitySnapshot_MonthFacility
+        UNIQUE (DateKey, FacilityKey),
+
+    CONSTRAINT FK_FFS_DimDate
+        FOREIGN KEY (DateKey)
+        REFERENCES dw.DimDate(DateKey),
+
+    CONSTRAINT FK_FFS_DimFacility
+        FOREIGN KEY (FacilityKey)
+        REFERENCES dw.DimFacility(FacilityKey),
+
+    CONSTRAINT FK_FFS_DimCustomer
+        FOREIGN KEY (CustomerKey)
+        REFERENCES dw.DimCustomer(CustomerKey),
+
+    CONSTRAINT FK_FFS_DimIndustry
+        FOREIGN KEY (IndustryKey)
+        REFERENCES dw.DimIndustry(IndustryKey),
+
+    CONSTRAINT FK_FFS_DimBranch
+        FOREIGN KEY (BranchKey)
+        REFERENCES dw.DimBranch(BranchKey),
+
+    CONSTRAINT FK_FFS_DimRM
+        FOREIGN KEY (RMKey)
+        REFERENCES dw.DimRelationshipManager(RMKey),
+
+    CONSTRAINT FK_FFS_DimRiskRating
+        FOREIGN KEY (RiskRatingKey)
+        REFERENCES dw.DimRiskRating(RiskRatingKey),
+
+    CONSTRAINT CK_FFS_NonNegative
+        CHECK
+        (
+            ApprovedLimit >= 0
+            AND FundedOutstanding >= 0
+            AND NonFundedUtilised >= 0
+            AND OverdueAmount >= 0
+            AND NPLAmount >= 0
+        ),
+
+    CONSTRAINT CK_FFS_NPL
+        CHECK (NPLAmount <= FundedOutstanding),
+
+    CONSTRAINT CK_FFS_Overdue
+        CHECK (OverdueAmount <= FundedOutstanding)
+);
+GO
+=======================================================/
+CREATE TABLE dw.FactCustomerRevenueMonthly
+(
+    RevenueKey       BIGINT IDENTITY(1,1) NOT NULL,
+    DateKey          INT               NOT NULL,
+    CustomerKey      INT               NOT NULL,
+    IndustryKey      INT               NOT NULL,
+    BranchKey        INT               NOT NULL,
+    RMKey            INT               NOT NULL,
+
+    InterestIncome   DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FCRM_Interest DEFAULT (0),
+    FeeIncome        DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FCRM_Fee DEFAULT (0),
+    FundingCost      DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FCRM_Funding DEFAULT (0),
+    OperatingCost    DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FCRM_Operating DEFAULT (0),
+    ImpairmentCharge DECIMAL(18,2)     NOT NULL
+        CONSTRAINT DF_FCRM_Impairment DEFAULT (0),
+
+    CONSTRAINT PK_FactCustomerRevenueMonthly
+        PRIMARY KEY CLUSTERED (RevenueKey),
+
+    CONSTRAINT UQ_FCRM_MonthCustomer
+        UNIQUE (DateKey, CustomerKey),
+
+    CONSTRAINT FK_FCRM_DimDate
+        FOREIGN KEY (DateKey)
+        REFERENCES dw.DimDate(DateKey),
+
+    CONSTRAINT FK_FCRM_DimCustomer
+        FOREIGN KEY (CustomerKey)
+        REFERENCES dw.DimCustomer(CustomerKey),
+
+    CONSTRAINT FK_FCRM_DimIndustry
+        FOREIGN KEY (IndustryKey)
+        REFERENCES dw.DimIndustry(IndustryKey),
+
+    CONSTRAINT FK_FCRM_DimBranch
+        FOREIGN KEY (BranchKey)
+        REFERENCES dw.DimBranch(BranchKey),
+
+    CONSTRAINT FK_FCRM_DimRM
+        FOREIGN KEY (RMKey)
+        REFERENCES dw.DimRelationshipManager(RMKey),
+
+    CONSTRAINT CK_FCRM_NonNegative
+        CHECK
+        (
+            InterestIncome >= 0
+            AND FeeIncome >= 0
+            AND FundingCost >= 0
+            AND OperatingCost >= 0
+            AND ImpairmentCharge >= 0
+        )
+);
+GO
+=======================================================/
+CREATE TABLE dw.FactCustomerMonthly
+(
+    CustomerMonthKey BIGINT IDENTITY(1,1) NOT NULL,
+    DateKey          INT               NOT NULL,
+    CustomerKey      INT               NOT NULL,
+    IndustryKey      INT               NOT NULL,
+    BranchKey        INT               NOT NULL,
+    RMKey            INT               NOT NULL,
+
+    IsActive         BIT               NOT NULL
+        CONSTRAINT DF_FCM_IsActive DEFAULT (1),
+    IsNewCustomer    BIT               NOT NULL
+        CONSTRAINT DF_FCM_IsNew DEFAULT (0),
+
+    CONSTRAINT PK_FactCustomerMonthly
+        PRIMARY KEY CLUSTERED (CustomerMonthKey),
+
+    CONSTRAINT UQ_FCM_MonthCustomer
+        UNIQUE (DateKey, CustomerKey),
+
+    CONSTRAINT FK_FCM_DimDate
+        FOREIGN KEY (DateKey)
+        REFERENCES dw.DimDate(DateKey),
+
+    CONSTRAINT FK_FCM_DimCustomer
+        FOREIGN KEY (CustomerKey)
+        REFERENCES dw.DimCustomer(CustomerKey),
+
+    CONSTRAINT FK_FCM_DimIndustry
+        FOREIGN KEY (IndustryKey)
+        REFERENCES dw.DimIndustry(IndustryKey),
+
+    CONSTRAINT FK_FCM_DimBranch
+        FOREIGN KEY (BranchKey)
+        REFERENCES dw.DimBranch(BranchKey),
+
+    CONSTRAINT FK_FCM_DimRM
+        FOREIGN KEY (RMKey)
+        REFERENCES dw.DimRelationshipManager(RMKey)
+);
+GO
+
+/*========================================================
+  FACT TABLE NONCLUSTERED INDEXES
+========================================================*/
+
+-- Facility Snapshot
+CREATE NONCLUSTERED INDEX IX_FFS_Customer_Date
+ON dw.FactFacilitySnapshot
+(
+    CustomerKey,
+    DateKey
+)
+INCLUDE
+(
+    FacilityKey,
+    ApprovedLimit,
+    FundedOutstanding,
+    NonFundedUtilised,
+    OverdueAmount,
+    NPLAmount
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_FFS_Industry_Date
+ON dw.FactFacilitySnapshot
+(
+    IndustryKey,
+    DateKey
+)
+INCLUDE
+(
+    ApprovedLimit,
+    FundedOutstanding,
+    NonFundedUtilised,
+    OverdueAmount,
+    NPLAmount
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_FFS_Branch_Date
+ON dw.FactFacilitySnapshot
+(
+    BranchKey,
+    DateKey
+)
+INCLUDE
+(
+    ApprovedLimit,
+    FundedOutstanding,
+    NonFundedUtilised
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_FFS_RM_Date
+ON dw.FactFacilitySnapshot
+(
+    RMKey,
+    DateKey
+)
+INCLUDE
+(
+    CustomerKey,
+    ApprovedLimit,
+    FundedOutstanding,
+    NonFundedUtilised
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_FFS_Risk_Date
+ON dw.FactFacilitySnapshot
+(
+    RiskRatingKey,
+    DateKey
+)
+INCLUDE
+(
+    CustomerKey,
+    FundedOutstanding,
+    NonFundedUtilised,
+    NPLAmount,
+    OverdueAmount
+);
+GO
+
+-- Customer Revenue
+CREATE NONCLUSTERED INDEX IX_FCRM_Date_Industry
+ON dw.FactCustomerRevenueMonthly
+(
+    DateKey,
+    IndustryKey
+)
+INCLUDE
+(
+    CustomerKey,
+    BranchKey,
+    RMKey,
+    InterestIncome,
+    FeeIncome,
+    FundingCost,
+    OperatingCost,
+    ImpairmentCharge
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_FCRM_RM_Date
+ON dw.FactCustomerRevenueMonthly
+(
+    RMKey,
+    DateKey
+)
+INCLUDE
+(
+    CustomerKey,
+    InterestIncome,
+    FeeIncome,
+    FundingCost,
+    OperatingCost,
+    ImpairmentCharge
+);
+GO
+
+-- Customer Monthly
+CREATE NONCLUSTERED INDEX IX_FCM_Date_Active
+ON dw.FactCustomerMonthly
+(
+    DateKey,
+    IsActive
+)
+INCLUDE
+(
+    CustomerKey,
+    IndustryKey,
+    BranchKey,
+    RMKey,
+    IsNewCustomer
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_FCM_RM_Date
+ON dw.FactCustomerMonthly
+(
+    RMKey,
+    DateKey
+)
+INCLUDE
+(
+    CustomerKey,
+    IsActive,
+    IsNewCustomer
+);
+GO
+=======================================================/
+-- Primary keys and unique constraints
+SELECT
+    t.name AS TableName,
+    kc.name AS ConstraintName,
+    kc.type_desc AS ConstraintType
+FROM sys.key_constraints kc
+INNER JOIN sys.tables t
+    ON kc.parent_object_id = t.object_id
+INNER JOIN sys.schemas s
+    ON t.schema_id = s.schema_id
+WHERE s.name = 'dw'
+ORDER BY t.name, kc.type_desc;
+GO
+
+-- Foreign key relationships
+SELECT
+    OBJECT_NAME(fk.parent_object_id) AS FactTable,
+    fk.name AS ForeignKeyName,
+    OBJECT_NAME(fk.referenced_object_id) AS DimensionTable
+FROM sys.foreign_keys fk
+INNER JOIN sys.tables t
+    ON fk.parent_object_id = t.object_id
+INNER JOIN sys.schemas s
+    ON t.schema_id = s.schema_id
+WHERE s.name = 'dw'
+ORDER BY FactTable, DimensionTable;
+GO
+
+-- Indexes
+SELECT
+    t.name AS TableName,
+    i.name AS IndexName,
+    i.type_desc AS IndexType
+FROM sys.indexes i
+INNER JOIN sys.tables t
+    ON i.object_id = t.object_id
+INNER JOIN sys.schemas s
+    ON t.schema_id = s.schema_id
+WHERE s.name = 'dw'
+  AND i.name IS NOT NULL
+ORDER BY t.name, i.name;
+GO
+=======================================================/
+https://chatgpt.com/g/g-p-6a5204bd575c8191bb1463194e2c2be0-powerbirs-talk/c/local-chatgpt%3A005d9963-8aa0-40c2-8d5d-482ce4af2756
