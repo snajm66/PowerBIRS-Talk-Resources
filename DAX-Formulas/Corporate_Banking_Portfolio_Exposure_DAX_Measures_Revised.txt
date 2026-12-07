@@ -1,0 +1,452 @@
+CORPORATE BANKING PORTFOLIO & EXPOSURE DASHBOARD
+REVISED DAX MEASURE SET — PRACTICAL VERSION
+Power BI Report Server Desktop | Database: PEB_CorporateBanking
+Currency: PKR
+
+RECOMMENDATION
+The original 35-measure list is more than we need for the current three-page dashboard.
+This revised set contains:
+- 20 CORE measures required for the planned KPIs and visuals.
+- 6 OPTIONAL measures for additional analysis or future enhancements.
+
+The four original RM-prefixed measures have been removed. They were only aliases of
+existing measures. Power BI automatically evaluates a measure in the filter context
+of the visual, so placing RMName from 'dw DimRelationshipManager' on a chart axis
+already evaluates [Total Exposure], [Total Revenue], and [Net Contribution] by RM.
+No duplicate RM measures are required.
+
+The dedicated Top 10 Customer Exposure measure has also been removed. Use the visual's
+built-in Top N filter on CustomerName, based on [Total Exposure], with N = 10.
+
+MODEL TABLE NAMES — EXACTLY AS SHOWN IN POWER BI
+Dimensions:
+- 'dw DimBranch'
+- 'dw DimCustomer'
+- 'dw DimDate'
+- 'dw DimFacility'
+- 'dw DimIndustry'
+- 'dw DimRelationshipManager'
+- 'dw DimRiskRating'
+
+Facts:
+- 'dw FactCustomerMonthly'
+- 'dw FactCustomerRevenueMonthly'
+- 'dw FactFacilitySnapshot'
+
+Create a dedicated measure table named _Measures if desired. This is a measure
+organizing table; it does not need relationships.
+
+IMPORTANT MODEL ASSUMPTIONS
+1. The formulas below use the exact Power BI table names confirmed by the user.
+2. Column names are retained from the original model design and are assumed correct.
+3. Facility balances, limits, overdue and NPL are month-end snapshot values. Never
+   sum these balances across multiple snapshot months.
+4. Revenue and cost fields are monthly flows and should be summed across the selected
+   reporting period.
+5. Snapshot measures select the maximum DateKey in the current date filter context.
+   The report should filter to month-end dates, or use month-end date selections.
+6. Active customers are counted at the latest selected snapshot date.
+7. High-risk exposure includes RiskCategory = "High" or "Very High".
+8. The formulas should be validated against the populated model and relationships.
+
+======================================================================
+PART A — 20 CORE MEASURES
+======================================================================
+
+01. Approved Limits
+
+Approved Limits =
+VAR LatestDateKey =
+    MAX ( 'dw DimDate'[DateKey] )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactFacilitySnapshot'[ApprovedLimit] ),
+        'dw DimDate'[DateKey] = LatestDateKey
+    )
+
+
+02. Funded Outstanding
+
+Funded Outstanding =
+VAR LatestDateKey =
+    MAX ( 'dw DimDate'[DateKey] )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactFacilitySnapshot'[FundedOutstanding] ),
+        'dw DimDate'[DateKey] = LatestDateKey
+    )
+
+
+03. Non-Funded Utilised
+
+Non-Funded Utilised =
+VAR LatestDateKey =
+    MAX ( 'dw DimDate'[DateKey] )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactFacilitySnapshot'[NonFundedUtilised] ),
+        'dw DimDate'[DateKey] = LatestDateKey
+    )
+
+
+04. Total Exposure
+
+Total Exposure =
+[Funded Outstanding] + [Non-Funded Utilised]
+
+
+05. Available Limit
+
+Available Limit =
+[Approved Limits] - [Total Exposure]
+
+
+06. Facility Utilisation %
+
+Facility Utilisation % =
+DIVIDE (
+    [Total Exposure],
+    [Approved Limits],
+    0
+)
+
+
+07. Active Corporate Customers
+
+Active Corporate Customers =
+VAR LatestDateKey =
+    MAX ( 'dw DimDate'[DateKey] )
+RETURN
+    CALCULATE (
+        DISTINCTCOUNT ( 'dw FactCustomerMonthly'[CustomerKey] ),
+        'dw FactCustomerMonthly'[IsActive] = TRUE (),
+        'dw DimDate'[DateKey] = LatestDateKey
+    )
+
+
+08. Interest Income
+
+Interest Income =
+SUM ( 'dw FactCustomerRevenueMonthly'[InterestIncome] )
+
+
+09. Fee Income
+
+Fee Income =
+SUM ( 'dw FactCustomerRevenueMonthly'[FeeIncome] )
+
+
+10. Total Revenue
+
+Total Revenue =
+[Interest Income] + [Fee Income]
+
+
+11. Funding Cost
+
+Funding Cost =
+SUM ( 'dw FactCustomerRevenueMonthly'[FundingCost] )
+
+
+12. Operating Cost
+
+Operating Cost =
+SUM ( 'dw FactCustomerRevenueMonthly'[OperatingCost] )
+
+
+13. Impairment Charge
+
+Impairment Charge =
+SUM ( 'dw FactCustomerRevenueMonthly'[ImpairmentCharge] )
+
+
+14. Net Contribution
+
+Net Contribution =
+[Total Revenue]
+    - [Funding Cost]
+    - [Operating Cost]
+    - [Impairment Charge]
+
+
+15. Net Contribution Margin %
+
+Net Contribution Margin % =
+DIVIDE (
+    [Net Contribution],
+    [Total Revenue],
+    0
+)
+
+
+16. Overdue Amount
+
+Overdue Amount =
+VAR LatestDateKey =
+    MAX ( 'dw DimDate'[DateKey] )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactFacilitySnapshot'[OverdueAmount] ),
+        'dw DimDate'[DateKey] = LatestDateKey
+    )
+
+
+17. NPL Amount
+
+NPL Amount =
+VAR LatestDateKey =
+    MAX ( 'dw DimDate'[DateKey] )
+RETURN
+    CALCULATE (
+        SUM ( 'dw FactFacilitySnapshot'[NPLAmount] ),
+        'dw DimDate'[DateKey] = LatestDateKey
+    )
+
+
+18. NPL Ratio %
+
+NPL Ratio % =
+DIVIDE (
+    [NPL Amount],
+    [Funded Outstanding],
+    0
+)
+
+
+19. Overdue Customer Count
+
+Overdue Customer Count =
+VAR LatestDateKey =
+    MAX ( 'dw DimDate'[DateKey] )
+RETURN
+    CALCULATE (
+        DISTINCTCOUNT ( 'dw FactFacilitySnapshot'[CustomerKey] ),
+        'dw FactFacilitySnapshot'[OverdueAmount] > 0,
+        'dw DimDate'[DateKey] = LatestDateKey
+    )
+
+
+20. High-Risk Exposure
+
+High-Risk Exposure =
+CALCULATE (
+    [Total Exposure],
+    'dw DimRiskRating'[RiskCategory] IN { "High", "Very High" }
+)
+
+
+======================================================================
+PART B — 6 OPTIONAL MEASURES
+Create these only if you need the corresponding KPI or analysis.
+======================================================================
+
+21. New Corporate Customers
+
+New Corporate Customers =
+CALCULATE (
+    DISTINCTCOUNT ( 'dw FactCustomerMonthly'[CustomerKey] ),
+    'dw FactCustomerMonthly'[IsNewCustomer] = TRUE ()
+)
+
+
+22. Average Exposure per Customer
+
+Average Exposure per Customer =
+DIVIDE (
+    [Total Exposure],
+    [Active Corporate Customers],
+    0
+)
+
+
+23. Industry Exposure %
+
+Industry Exposure % =
+DIVIDE (
+    [Total Exposure],
+    CALCULATE (
+        [Total Exposure],
+        REMOVEFILTERS ( 'dw DimIndustry' )
+    ),
+    0
+)
+
+
+24. Top 10 Exposure Share %
+
+Top 10 Exposure Share % =
+VAR TopCustomers =
+    TOPN (
+        10,
+        ALL ( 'dw DimCustomer'[CustomerName] ),
+        [Total Exposure],
+        DESC
+    )
+VAR Top10Exposure =
+    SUMX ( TopCustomers, [Total Exposure] )
+VAR TotalPortfolioExposure =
+    CALCULATE (
+        [Total Exposure],
+        REMOVEFILTERS ( 'dw DimCustomer' )
+    )
+RETURN
+    DIVIDE ( Top10Exposure, TotalPortfolioExposure, 0 )
+
+
+25. Revenue YoY Growth %
+
+Revenue YoY Growth % =
+VAR PreviousYearRevenue =
+    CALCULATE (
+        [Total Revenue],
+        DATEADD ( 'dw DimDate'[FullDate], -1, YEAR )
+    )
+RETURN
+    DIVIDE (
+        [Total Revenue] - PreviousYearRevenue,
+        PreviousYearRevenue,
+        0
+    )
+
+
+26. Exposure YoY Growth %
+
+Exposure YoY Growth % =
+VAR PreviousYearExposure =
+    CALCULATE (
+        [Total Exposure],
+        DATEADD ( 'dw DimDate'[FullDate], -1, YEAR )
+    )
+RETURN
+    DIVIDE (
+        [Total Exposure] - PreviousYearExposure,
+        PreviousYearExposure,
+        0
+    )
+
+
+======================================================================
+PART C — HOW TO BUILD THE RM VISUALS WITHOUT EXTRA MEASURES
+======================================================================
+
+For RM Portfolio Exposure:
+- Axis: 'dw DimRelationshipManager'[RMName]
+- Values: [Total Exposure]
+
+For RM Revenue:
+- Axis: 'dw DimRelationshipManager'[RMName]
+- Values: [Total Revenue]
+
+For RM Net Contribution:
+- Axis: 'dw DimRelationshipManager'[RMName]
+- Values: [Net Contribution]
+
+The RM dimension filters the relevant fact tables through the model relationships.
+Therefore, separate measures named RM Portfolio Exposure, RM Revenue and
+RM Net Contribution are unnecessary unless you later need special RM-specific logic.
+
+======================================================================
+PART D — TOP 10 CUSTOMER VISUAL
+======================================================================
+
+Use a horizontal bar chart:
+- Y-axis: 'dw DimCustomer'[CustomerName]
+- X-axis / Values: [Total Exposure]
+- Visual-level filter: CustomerName
+- Filter type: Top N
+- Show items: Top 10
+- By value: [Total Exposure]
+- Apply filter
+- Sort descending by [Total Exposure]
+
+A separate Top 10 Customer Exposure measure is not required for this visual.
+
+======================================================================
+PART E — DASHBOARD MEASURE MAPPING
+======================================================================
+
+PAGE 1 — CORPORATE PORTFOLIO OVERVIEW
+KPI cards:
+- Active Customers: [Active Corporate Customers]
+- Total Exposure: [Total Exposure]
+- Approved Limits: [Approved Limits]
+- Facility Utilisation: [Facility Utilisation %]
+
+Visuals:
+- Corporate Exposure Trend: [Funded Outstanding], [Non-Funded Utilised]
+- Corporate Exposure by Industry: [Total Exposure]
+- Revenue & Net Contribution Trend: [Total Revenue], [Net Contribution]
+- Industry Portfolio Summary: [Active Corporate Customers], [Total Exposure],
+  [Approved Limits], [Facility Utilisation %]
+
+PAGE 2 — EXPOSURE & CONCENTRATION ANALYSIS
+KPI cards:
+- Funded Outstanding: [Funded Outstanding]
+- Non-Funded Utilised: [Non-Funded Utilised]
+- Available Limit: [Available Limit]
+- Top 10 Exposure Share: [Top 10 Exposure Share %] (optional)
+
+Visuals:
+- Exposure Distribution by Industry: [Total Exposure]
+- Top 10 Corporate Customers: [Total Exposure] with Top N = 10 visual filter
+- Exposure by Facility Product: [Funded Outstanding], [Non-Funded Utilised]
+- Customer Exposure Details: [Approved Limits], [Funded Outstanding],
+  [Non-Funded Utilised], [Total Exposure], [Available Limit],
+  [Facility Utilisation %]
+
+PAGE 3 — CREDIT RISK & RELATIONSHIP MANAGER PERFORMANCE
+KPI cards:
+- NPL Amount: [NPL Amount]
+- NPL Ratio: [NPL Ratio %]
+- Overdue Amount: [Overdue Amount]
+- Net Contribution: [Net Contribution]
+
+Visuals:
+- RM Portfolio Exposure: RMName + [Total Exposure]
+- RM Revenue & Net Contribution: RMName + [Total Revenue] + [Net Contribution]
+- Portfolio Exposure by Risk Category: RiskCategory + [Total Exposure]
+- Customer Risk Analysis: [Total Exposure], [Overdue Amount],
+  [NPL Amount], [NPL Ratio %]
+
+PAGE 4 — BUSINESS REQUIREMENTS
+This is a documentation page, not an analytical dashboard page. It does not
+require DAX measures.
+
+======================================================================
+PART F — FORMATTING
+======================================================================
+
+Currency measures:
+- Approved Limits
+- Funded Outstanding
+- Non-Funded Utilised
+- Total Exposure
+- Available Limit
+- Interest Income
+- Fee Income
+- Total Revenue
+- Funding Cost
+- Operating Cost
+- Impairment Charge
+- Net Contribution
+- Overdue Amount
+- NPL Amount
+- High-Risk Exposure
+
+Suggested currency display: PKR, using consistent Millions or Billions units.
+
+Percentage measures:
+- Facility Utilisation %
+- Net Contribution Margin %
+- NPL Ratio %
+- Industry Exposure %
+- Top 10 Exposure Share %
+- Revenue YoY Growth %
+- Exposure YoY Growth %
+
+Suggested format: 0.00%
+
+Customer counts:
+- Whole number, no decimal places.
+
+END OF DOCUMENT
