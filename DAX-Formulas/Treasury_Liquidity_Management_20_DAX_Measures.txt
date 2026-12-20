@@ -1,0 +1,223 @@
+TREASURY & LIQUIDITY MANAGEMENT DASHBOARD
+20 DAX MEASURES
+Power BI Report Server | Reporting period: Nov 2025 – Oct 2026
+Currency: PKR Million
+
+MODEL NOTES
+- tblDimDate has an active one-to-many relationship with tblFactTreasuryBalance.
+- tblDimInvestmentType has a one-to-many relationship with tblFactInvestments.
+- FactInvestments is a portfolio snapshot as of 31-Oct-2026 and is intentionally not related to DimDate.
+- Treasury balance measures return the latest date in the current date filter context. On a monthly chart, each month displays its own monthly snapshot.
+- Maturing Within 90 Days uses the fixed snapshot date 31-Oct-2026.
+- All data is fictional training data.
+
+============================================================
+A. CORE TREASURY AND LIQUIDITY MEASURES
+============================================================
+
+1. Total Cash & Bank
+Total Cash & Bank =
+VAR LatestDate =
+    MAX ( tblFactTreasuryBalance[Date] )
+RETURN
+    CALCULATE (
+        SUM ( tblFactTreasuryBalance[CashBankAmount] ),
+        tblFactTreasuryBalance[Date] = LatestDate
+    )
+
+
+2. Total Investments
+Total Investments =
+VAR LatestDate =
+    MAX ( tblFactTreasuryBalance[Date] )
+RETURN
+    CALCULATE (
+        SUM ( tblFactTreasuryBalance[TotalInvestmentAmount] ),
+        tblFactTreasuryBalance[Date] = LatestDate
+    )
+
+
+3. Total Borrowings
+Total Borrowings =
+VAR LatestDate =
+    MAX ( tblFactTreasuryBalance[Date] )
+RETURN
+    CALCULATE (
+        SUM ( tblFactTreasuryBalance[TotalBorrowingAmount] ),
+        tblFactTreasuryBalance[Date] = LatestDate
+    )
+
+
+4. Short-Term Obligations
+Short-Term Obligations =
+VAR LatestDate =
+    MAX ( tblFactTreasuryBalance[Date] )
+RETURN
+    CALCULATE (
+        SUM ( tblFactTreasuryBalance[ShortTermObligations] ),
+        tblFactTreasuryBalance[Date] = LatestDate
+    )
+
+
+5. Liquid Eligible Investments
+Liquid Eligible Investments =
+CALCULATE (
+    SUM ( tblFactInvestments[InvestmentAmount] ),
+    tblFactInvestments[IsLiquidEligible] = TRUE ()
+)
+
+
+6. Total Liquid Assets
+Total Liquid Assets =
+[Total Cash & Bank] + [Liquid Eligible Investments]
+
+
+7. Net Liquidity
+Net Liquidity =
+[Total Liquid Assets] - [Short-Term Obligations]
+
+
+8. Liquid Assets Coverage
+Liquid Assets Coverage =
+DIVIDE (
+    [Total Liquid Assets],
+    [Short-Term Obligations]
+)
+
+Format as Decimal Number with 2 decimal places. Display with an x suffix if desired.
+This is an illustrative management indicator, not a regulatory liquidity ratio.
+
+
+============================================================
+B. INVESTMENT PORTFOLIO AND MATURITY MEASURES
+============================================================
+
+9. Investment Portfolio Value
+Investment Portfolio Value =
+SUM ( tblFactInvestments[InvestmentAmount] )
+
+
+10. Number of Investments
+Number of Investments =
+DISTINCTCOUNT ( tblFactInvestments[InvestmentID] )
+
+
+11. Average Expected Return
+Average Expected Return =
+DIVIDE (
+    AVERAGE ( tblFactInvestments[ExpectedReturnPct] ),
+    100
+)
+
+Format as Percentage with 2 decimal places.
+
+
+12. Maturing Within 90 Days
+Maturing Within 90 Days =
+VAR SnapshotDate =
+    DATE ( 2026, 10, 31 )
+VAR EndDate =
+    SnapshotDate + 90
+RETURN
+    CALCULATE (
+        SUM ( tblFactInvestments[InvestmentAmount] ),
+        FILTER (
+            tblFactInvestments,
+            tblFactInvestments[MaturityDate] > SnapshotDate
+                && tblFactInvestments[MaturityDate] <= EndDate
+        )
+    )
+
+
+13. Investment Portfolio Mix %
+Investment Portfolio Mix % =
+DIVIDE (
+    [Investment Portfolio Value],
+    CALCULATE (
+        [Investment Portfolio Value],
+        REMOVEFILTERS ( tblDimInvestmentType )
+    )
+)
+
+Format as Percentage. Use tblDimInvestmentType[InvestmentType] as the category in the portfolio mix chart.
+
+
+14. Non-Liquid Investments
+Non-Liquid Investments =
+[Investment Portfolio Value] - [Liquid Eligible Investments]
+
+
+15. Liquid Eligible Investment %
+Liquid Eligible Investment % =
+DIVIDE (
+    [Liquid Eligible Investments],
+    [Investment Portfolio Value]
+)
+
+Format as Percentage.
+
+
+16. Average Investment Size
+Average Investment Size =
+DIVIDE (
+    [Investment Portfolio Value],
+    [Number of Investments]
+)
+
+
+17. Investment Maturity Amount
+Investment Maturity Amount =
+SUM ( tblFactInvestments[InvestmentAmount] )
+
+Use with tblFactInvestments[MaturityDate] on the chart axis, grouped by month/year, for the maturity schedule. This shows scheduled future maturities from the snapshot table.
+
+
+============================================================
+C. SUPPORTING TREASURY AND EXECUTIVE SUMMARY MEASURES
+============================================================
+
+18. Total Treasury Position
+Total Treasury Position =
+[Total Cash & Bank] + [Total Investments]
+
+
+19. Borrowings to Liquid Assets %
+Borrowings to Liquid Assets % =
+DIVIDE (
+    [Total Borrowings],
+    [Total Liquid Assets]
+)
+
+Format as Percentage.
+
+
+20. Net Liquidity Margin %
+Net Liquidity Margin % =
+DIVIDE (
+    [Net Liquidity],
+    [Total Liquid Assets]
+)
+
+Format as Percentage.
+
+
+============================================================
+VALIDATION VALUES — LATEST SNAPSHOT (31-OCT-2026)
+============================================================
+
+Total Cash & Bank                         4,250
+Total Investments                        12,500
+Total Borrowings                          3,200
+Short-Term Obligations                    5,000
+Liquid Eligible Investments               7,500
+Total Liquid Assets                      11,750
+Net Liquidity                             6,750
+Liquid Assets Coverage                    2.35x
+Investment Portfolio Value               12,500
+Number of Investments                       25
+Average Expected Return                  10.16%
+Maturing Within 90 Days                   2,300
+
+All amounts above are PKR Million, except counts, percentages and coverage.
+
+END OF FILE
