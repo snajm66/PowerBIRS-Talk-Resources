@@ -10,3 +10,7 @@
 - DAX: [Corporate Banking measures](../../../DAX-Formulas/Corporate_Banking_Portfolio_Exposure_DAX_Measures_Revised.txt) and [PEB Banking Analytics measures](../../../DAX-Formulas/PEB_Banking_Analytics_DAX_Measures.txt)
 
 The SQL scripts use the PEB_CorporateBanking database and dw schema. Review the scripts before execution, especially where objects may already exist.
+
+## Video tutorials
+- [Part 1 — Corporate Banking Dashboard in Power BI | SQL & DAX (Urdu)](https://www.youtube.com/watch?v=6Z7tvVbqD_o)
+- [Part 2 — Corporate Banking Portfolio & Exposure Dashboard](https://www.youtube.com/watch?v=RIBnOs7h8ms)
