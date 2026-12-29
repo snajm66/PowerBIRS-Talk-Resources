@@ -67,7 +67,7 @@ The table below preserves the channel's supplied video index. Resource links poi
 
 | # | Status | Video / Topic | Repository resources |
 |---:|---|---|---|
-| 36 | Scheduled | Banking Products Performance & Profitability Dashboard — PBIRS Tutorial in Urdu | [Power BI template](Projects/Banking/Banking-Products-Profitability/Power-BI/) |
+| 36 | Finished | Banking Products Performance & Profitability Dashboard — PBIRS Tutorial in Urdu | [Power BI template](Projects/Banking/Banking-Products-Profitability/Power-BI/) |
 | 35 | Published | Bank Service Quality & Customer Experience Dashboard in Power BI — Complete Tutorial | [Template](Projects/Banking/Service-Quality/Power-BI/) · [Dataset](Projects/Banking/Service-Quality/Datasets/) |
 | 34 | Published | Customer Intelligence Dashboard in Power BI — DAX Banking Analytics Tutorial | [Template](Projects/Banking/Customer-Intelligence/Power-BI/) · [DAX references](DAX-Formulas/) |
 | 33 | Published | Bank Operations Dashboard Power BI Mein — Real Banking KPIs, SLA & Exception Analysis | [Template](Projects/Banking/Bank-Operations/Power-BI/) · [Dataset](Projects/Banking/Bank-Operations/Datasets/) · [DAX](DAX-Formulas/Bank_Operations_Dashboard_DAX_Measures.txt) |
