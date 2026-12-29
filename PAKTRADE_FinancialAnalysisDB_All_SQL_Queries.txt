@@ -1,0 +1,457 @@
+/*
+PAKTRADE FINANCIAL ANALYSIS DASHBOARD — SQL QUERY REFERENCE
+Database: FinancialAnalysisDB
+SQL Server: SYED-NAJ\SQLEXPRESS
+Period: Jan-2023 to Dec-2026 | Currency: PKR
+
+NOTE:
+This is a consolidated, reconstructed SQL reference based on the recorded
+project schema and decisions. It is not a byte-for-byte export of every
+original SSMS query. The exact original FactFinancials and FactBudget
+generation scripts were not available in the project files, so this file
+does not invent those original generation formulas or claim to recreate
+the exact historical fact amounts. Sections 1–8 create/seed the schema;
+later sections inspect and analyse existing fact data.
+*/
+
+-----------------------------------------------------------------------
+-- 01 CREATE DATABASE
+-----------------------------------------------------------------------
+IF DB_ID(N'FinancialAnalysisDB') IS NULL
+    CREATE DATABASE FinancialAnalysisDB;
+GO
+USE FinancialAnalysisDB;
+GO
+
+-----------------------------------------------------------------------
+-- 02 CREATE FIVE DIMENSION TABLES
+-----------------------------------------------------------------------
+IF OBJECT_ID('dbo.DimDate','U') IS NULL
+CREATE TABLE dbo.DimDate
+(
+    DateKey INT NOT NULL PRIMARY KEY,       -- yyyymmdd
+    FullDate DATE NOT NULL UNIQUE,
+    [Year] SMALLINT NOT NULL,
+    MonthNumber TINYINT NOT NULL,
+    MonthName VARCHAR(20) NOT NULL,
+    QuarterName VARCHAR(2) NOT NULL,
+    YearMonth CHAR(7) NOT NULL
+);
+GO
+
+IF OBJECT_ID('dbo.DimAccount','U') IS NULL
+CREATE TABLE dbo.DimAccount
+(
+    AccountKey INT IDENTITY(1,1) PRIMARY KEY,
+    AccountCode VARCHAR(10) NOT NULL UNIQUE,
+    AccountName VARCHAR(100) NOT NULL,
+    FinancialCategory VARCHAR(40) NOT NULL,
+    AccountType VARCHAR(40) NOT NULL,
+    IsContra BIT NOT NULL DEFAULT(0)
+);
+GO
+
+IF OBJECT_ID('dbo.DimBusinessUnit','U') IS NULL
+CREATE TABLE dbo.DimBusinessUnit
+(
+    BusinessUnitKey INT IDENTITY(1,1) PRIMARY KEY,
+    BusinessUnitName VARCHAR(100) NOT NULL UNIQUE
+);
+GO
+
+IF OBJECT_ID('dbo.DimDepartment','U') IS NULL
+CREATE TABLE dbo.DimDepartment
+(
+    DepartmentKey INT IDENTITY(1,1) PRIMARY KEY,
+    DepartmentName VARCHAR(100) NOT NULL UNIQUE
+);
+GO
+
+IF OBJECT_ID('dbo.DimProduct','U') IS NULL
+CREATE TABLE dbo.DimProduct
+(
+    ProductKey INT IDENTITY(1,1) PRIMARY KEY,
+    ProductCode VARCHAR(10) NOT NULL UNIQUE,
+    ProductName VARCHAR(100) NOT NULL
+);
+GO
+
+-----------------------------------------------------------------------
+-- 03 CREATE TWO FACT TABLES
+-- Grain: Date + Account + Business Unit + Department + Product
+-----------------------------------------------------------------------
+IF OBJECT_ID('dbo.FactFinancials','U') IS NULL
+BEGIN
+    CREATE TABLE dbo.FactFinancials
+    (
+        FinancialID BIGINT IDENTITY(1,1) PRIMARY KEY,
+        DateKey INT NOT NULL,
+        AccountKey INT NOT NULL,
+        BusinessUnitKey INT NOT NULL,
+        DepartmentKey INT NOT NULL,
+        ProductKey INT NOT NULL,
+        Amount DECIMAL(19,2) NOT NULL,
+        CONSTRAINT FK_FF_Date FOREIGN KEY(DateKey) REFERENCES dbo.DimDate(DateKey),
+        CONSTRAINT FK_FF_Account FOREIGN KEY(AccountKey) REFERENCES dbo.DimAccount(AccountKey),
+        CONSTRAINT FK_FF_BU FOREIGN KEY(BusinessUnitKey) REFERENCES dbo.DimBusinessUnit(BusinessUnitKey),
+        CONSTRAINT FK_FF_Dept FOREIGN KEY(DepartmentKey) REFERENCES dbo.DimDepartment(DepartmentKey),
+        CONSTRAINT FK_FF_Product FOREIGN KEY(ProductKey) REFERENCES dbo.DimProduct(ProductKey)
+    );
+    CREATE UNIQUE INDEX UX_FactFinancials_Grain
+    ON dbo.FactFinancials(DateKey,AccountKey,BusinessUnitKey,DepartmentKey,ProductKey);
+END;
+GO
+
+IF OBJECT_ID('dbo.FactBudget','U') IS NULL
+BEGIN
+    CREATE TABLE dbo.FactBudget
+    (
+        BudgetID BIGINT IDENTITY(1,1) PRIMARY KEY,
+        DateKey INT NOT NULL,
+        AccountKey INT NOT NULL,
+        BusinessUnitKey INT NOT NULL,
+        DepartmentKey INT NOT NULL,
+        ProductKey INT NOT NULL,
+        BudgetAmount DECIMAL(19,2) NOT NULL,
+        CONSTRAINT FK_FB_Date FOREIGN KEY(DateKey) REFERENCES dbo.DimDate(DateKey),
+        CONSTRAINT FK_FB_Account FOREIGN KEY(AccountKey) REFERENCES dbo.DimAccount(AccountKey),
+        CONSTRAINT FK_FB_BU FOREIGN KEY(BusinessUnitKey) REFERENCES dbo.DimBusinessUnit(BusinessUnitKey),
+        CONSTRAINT FK_FB_Dept FOREIGN KEY(DepartmentKey) REFERENCES dbo.DimDepartment(DepartmentKey),
+        CONSTRAINT FK_FB_Product FOREIGN KEY(ProductKey) REFERENCES dbo.DimProduct(ProductKey)
+    );
+    CREATE UNIQUE INDEX UX_FactBudget_Grain
+    ON dbo.FactBudget(DateKey,AccountKey,BusinessUnitKey,DepartmentKey,ProductKey);
+END;
+GO
+
+-----------------------------------------------------------------------
+-- 04 POPULATE DAILY DIMDATE (2023-01-01 to 2026-12-31 = 1,461 days)
+-- Inserts only missing dates; safe to rerun.
+-----------------------------------------------------------------------
+;WITH D AS
+(
+    SELECT CONVERT(date,'20230101',112) AS Dt
+    UNION ALL
+    SELECT DATEADD(day,1,Dt) FROM D
+    WHERE Dt < CONVERT(date,'20261231',112)
+)
+INSERT dbo.DimDate(DateKey,FullDate,[Year],MonthNumber,MonthName,QuarterName,YearMonth)
+SELECT CONVERT(int,CONVERT(char(8),Dt,112)), Dt, YEAR(Dt), MONTH(Dt),
+       DATENAME(month,Dt), CONCAT('Q',DATEPART(quarter,Dt)),
+       CONVERT(char(7),Dt,126)
+FROM D
+WHERE NOT EXISTS (SELECT 1 FROM dbo.DimDate x WHERE x.FullDate=D.Dt)
+OPTION (MAXRECURSION 0);
+GO
+
+-----------------------------------------------------------------------
+-- 05 POPULATE DIMACCOUNT (20 ACCOUNTS)
+-----------------------------------------------------------------------
+INSERT dbo.DimAccount(AccountCode,AccountName,FinancialCategory,AccountType,IsContra)
+SELECT v.AccountCode,v.AccountName,v.FinancialCategory,v.AccountType,v.IsContra
+FROM (VALUES
+('4001','Product Sales','Sales Revenue','Revenue',0),
+('4002','Sales Returns','Sales Revenue','Revenue',1),
+('4003','Sales Discounts','Sales Revenue','Revenue',1),
+('4004','Other Operating Income','Other Operating Income','Revenue',0),
+('5001','Product Purchase Cost','COGS','Expense',0),
+('5002','Freight Inwards','COGS','Expense',0),
+('5003','Import Duties','COGS','Expense',0),
+('6001','Salaries and Benefits','Operating Expenses','Expense',0),
+('6002','Rent Expense','Operating Expenses','Expense',0),
+('6003','Utilities Expense','Operating Expenses','Expense',0),
+('6004','Marketing Expense','Operating Expenses','Expense',0),
+('6005','IT Expense','Operating Expenses','Expense',0),
+('6006','Administrative Expense','Operating Expenses','Expense',0),
+('6007','Distribution Expense','Operating Expenses','Expense',0),
+('6008','Repairs and Maintenance','Operating Expenses','Expense',0),
+('7001','Interest Income','Other Income','Revenue',0),
+('7002','Other Non-operating Income','Other Income','Revenue',0),
+('8001','Finance Costs','Other Expenses','Expense',0),
+('8002','Other Non-operating Expenses','Other Expenses','Expense',0),
+('9001','Income Tax Expense','Income Tax','Expense',0)
+) v(AccountCode,AccountName,FinancialCategory,AccountType,IsContra)
+WHERE NOT EXISTS(SELECT 1 FROM dbo.DimAccount a WHERE a.AccountCode=v.AccountCode);
+GO
+
+-----------------------------------------------------------------------
+-- 06 POPULATE DIMBUSINESSUNIT (4 MEMBERS)
+-----------------------------------------------------------------------
+INSERT dbo.DimBusinessUnit(BusinessUnitName)
+SELECT v.BusinessUnitName
+FROM (VALUES ('Wholesale Distribution'),('Retail Distribution'),
+             ('Corporate Sales'),('Import & Trading')) v(BusinessUnitName)
+WHERE NOT EXISTS(SELECT 1 FROM dbo.DimBusinessUnit d
+                 WHERE d.BusinessUnitName=v.BusinessUnitName);
+GO
+
+-----------------------------------------------------------------------
+-- 07 POPULATE DIMDEPARTMENT (8 MEMBERS)
+-----------------------------------------------------------------------
+INSERT dbo.DimDepartment(DepartmentName)
+SELECT v.DepartmentName
+FROM (VALUES ('Sales'),('Procurement'),('Finance'),('HR'),
+             ('Administration'),('IT'),('Logistics & Distribution'),('Marketing'))
+v(DepartmentName)
+WHERE NOT EXISTS(SELECT 1 FROM dbo.DimDepartment d
+                 WHERE d.DepartmentName=v.DepartmentName);
+GO
+
+-----------------------------------------------------------------------
+-- 08 POPULATE DIMPRODUCT (P000 + P001-P012)
+-----------------------------------------------------------------------
+INSERT dbo.DimProduct(ProductCode,ProductName)
+SELECT v.ProductCode,v.ProductName
+FROM (VALUES
+('P000','Not Applicable / General'),
+('P001','Laptop'),
+('P002','Desktop Computer'),
+('P003','Air Conditioner'),
+('P004','LED Display'),
+('P005','Printer'),
+('P006','Mobile Phone'),
+('P007','Tablet'),
+('P008','Networking Equipment'),
+('P009','Office Furniture'),
+('P010','Projector'),
+('P011','Storage Device'),
+('P012','Accessories')
+) v(ProductCode,ProductName)
+WHERE NOT EXISTS(SELECT 1 FROM dbo.DimProduct p WHERE p.ProductCode=v.ProductCode);
+GO
+
+-----------------------------------------------------------------------
+-- 09 DIMENSION VALIDATION
+-----------------------------------------------------------------------
+SELECT COUNT(*) AS CalendarRows, MIN(FullDate) AS FirstDate, MAX(FullDate) AS LastDate
+FROM dbo.DimDate;
+SELECT * FROM dbo.DimAccount ORDER BY AccountCode;
+SELECT * FROM dbo.DimBusinessUnit ORDER BY BusinessUnitKey;
+SELECT * FROM dbo.DimDepartment ORDER BY DepartmentKey;
+SELECT * FROM dbo.DimProduct ORDER BY ProductCode;
+GO
+
+-----------------------------------------------------------------------
+-- 10 FACT TABLE COUNTS AND DATE COVERAGE
+-----------------------------------------------------------------------
+SELECT COUNT_BIG(*) AS ActualRecordCount,
+       COUNT(DISTINCT DateKey) AS ReportingDateCount,
+       MIN(d.FullDate) AS FirstDate, MAX(d.FullDate) AS LastDate,
+       SUM(f.Amount) AS RawStoredActualAmount
+FROM dbo.FactFinancials f JOIN dbo.DimDate d ON d.DateKey=f.DateKey;
+
+SELECT COUNT_BIG(*) AS BudgetRecordCount,
+       COUNT(DISTINCT DateKey) AS ReportingDateCount,
+       MIN(d.FullDate) AS FirstDate, MAX(d.FullDate) AS LastDate,
+       SUM(b.BudgetAmount) AS RawStoredBudgetAmount
+FROM dbo.FactBudget b JOIN dbo.DimDate d ON d.DateKey=b.DateKey;
+GO
+
+-----------------------------------------------------------------------
+-- 11 ACTUALS BY FINANCIAL CATEGORY
+-----------------------------------------------------------------------
+SELECT a.FinancialCategory, COUNT_BIG(*) AS RecordCount, SUM(f.Amount) AS StoredAmount
+FROM dbo.FactFinancials f
+JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey
+GROUP BY a.FinancialCategory
+ORDER BY a.FinancialCategory;
+GO
+
+-----------------------------------------------------------------------
+-- 12 BUDGET BY FINANCIAL CATEGORY
+-----------------------------------------------------------------------
+SELECT a.FinancialCategory, COUNT_BIG(*) AS RecordCount, SUM(b.BudgetAmount) AS BudgetAmount
+FROM dbo.FactBudget b
+JOIN dbo.DimAccount a ON a.AccountKey=b.AccountKey
+GROUP BY a.FinancialCategory
+ORDER BY a.FinancialCategory;
+GO
+
+-----------------------------------------------------------------------
+-- 13 MONTHLY ACTUALS BY CATEGORY
+-----------------------------------------------------------------------
+SELECT d.YearMonth,a.FinancialCategory,SUM(f.Amount) AS ActualAmount
+FROM dbo.FactFinancials f
+JOIN dbo.DimDate d ON d.DateKey=f.DateKey
+JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey
+GROUP BY d.YearMonth,a.FinancialCategory
+ORDER BY d.YearMonth,a.FinancialCategory;
+GO
+
+-----------------------------------------------------------------------
+-- 14 MONTHLY BUDGET BY CATEGORY
+-----------------------------------------------------------------------
+SELECT d.YearMonth,a.FinancialCategory,SUM(b.BudgetAmount) AS BudgetAmount
+FROM dbo.FactBudget b
+JOIN dbo.DimDate d ON d.DateKey=b.DateKey
+JOIN dbo.DimAccount a ON a.AccountKey=b.AccountKey
+GROUP BY d.YearMonth,a.FinancialCategory
+ORDER BY d.YearMonth,a.FinancialCategory;
+GO
+
+-----------------------------------------------------------------------
+-- 15 REVENUE COMPONENTS AND NET REVENUE
+-- Returns and discounts are stored as positive amounts and subtracted.
+-----------------------------------------------------------------------
+SELECT
+ SUM(CASE WHEN a.AccountCode='4001' THEN f.Amount ELSE 0 END) AS ProductSales,
+ SUM(CASE WHEN a.AccountCode='4002' THEN f.Amount ELSE 0 END) AS SalesReturns,
+ SUM(CASE WHEN a.AccountCode='4003' THEN f.Amount ELSE 0 END) AS SalesDiscounts,
+ SUM(CASE WHEN a.AccountCode='4001' THEN f.Amount
+          WHEN a.AccountCode IN ('4002','4003') THEN -f.Amount ELSE 0 END) AS NetRevenue
+FROM dbo.FactFinancials f
+JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey;
+GO
+
+-----------------------------------------------------------------------
+-- 16 PROFITABILITY SUMMARY
+-----------------------------------------------------------------------
+WITH A AS
+(
+ SELECT
+  SUM(CASE WHEN ac.AccountCode='4001' THEN f.Amount ELSE 0 END) AS Sales,
+  SUM(CASE WHEN ac.AccountCode IN ('4002','4003') THEN f.Amount ELSE 0 END) AS ContraRevenue,
+  SUM(CASE WHEN ac.FinancialCategory='COGS' THEN f.Amount ELSE 0 END) AS COGS,
+  SUM(CASE WHEN ac.FinancialCategory='Operating Expenses' THEN f.Amount ELSE 0 END) AS OperatingExpenses,
+  SUM(CASE WHEN ac.FinancialCategory='Other Income' THEN f.Amount ELSE 0 END) AS OtherIncome,
+  SUM(CASE WHEN ac.FinancialCategory='Other Expenses' THEN f.Amount ELSE 0 END) AS OtherExpenses,
+  SUM(CASE WHEN ac.FinancialCategory='Income Tax' THEN f.Amount ELSE 0 END) AS IncomeTax
+ FROM dbo.FactFinancials f
+ JOIN dbo.DimAccount ac ON ac.AccountKey=f.AccountKey
+),
+P AS
+(
+ SELECT Sales-ContraRevenue AS NetRevenue, COGS,
+        Sales-ContraRevenue-COGS AS GrossProfit,
+        OperatingExpenses,
+        Sales-ContraRevenue-COGS-OperatingExpenses AS OperatingProfit,
+        OtherIncome,OtherExpenses,
+        Sales-ContraRevenue-COGS-OperatingExpenses+OtherIncome-OtherExpenses AS ProfitBeforeTax,
+        IncomeTax
+ FROM A
+)
+SELECT *, ProfitBeforeTax-IncomeTax AS NetProfit,
+       100.0*GrossProfit/NULLIF(NetRevenue,0) AS GrossProfitMarginPct,
+       100.0*OperatingProfit/NULLIF(NetRevenue,0) AS OperatingProfitMarginPct,
+       100.0*(ProfitBeforeTax-IncomeTax)/NULLIF(NetRevenue,0) AS NetProfitMarginPct
+FROM P;
+GO
+
+-----------------------------------------------------------------------
+-- 17 NET REVENUE BY BUSINESS UNIT
+-----------------------------------------------------------------------
+SELECT bu.BusinessUnitName,
+ SUM(CASE WHEN a.AccountCode='4001' THEN f.Amount
+          WHEN a.AccountCode IN ('4002','4003') THEN -f.Amount ELSE 0 END) AS NetRevenue
+FROM dbo.FactFinancials f
+JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey
+JOIN dbo.DimBusinessUnit bu ON bu.BusinessUnitKey=f.BusinessUnitKey
+GROUP BY bu.BusinessUnitName
+ORDER BY NetRevenue DESC;
+GO
+
+-----------------------------------------------------------------------
+-- 18 EXPENSES BY DEPARTMENT
+-- Excludes Income Tax; includes COGS, Operating Expenses, Other Expenses.
+-----------------------------------------------------------------------
+SELECT dp.DepartmentName,a.FinancialCategory,SUM(f.Amount) AS ExpenseAmount
+FROM dbo.FactFinancials f
+JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey
+JOIN dbo.DimDepartment dp ON dp.DepartmentKey=f.DepartmentKey
+WHERE a.FinancialCategory IN ('COGS','Operating Expenses','Other Expenses')
+GROUP BY dp.DepartmentName,a.FinancialCategory
+ORDER BY dp.DepartmentName,ExpenseAmount DESC;
+GO
+
+-----------------------------------------------------------------------
+-- 19 EXPENSES BY ACCOUNT
+-----------------------------------------------------------------------
+SELECT a.AccountCode,a.AccountName,a.FinancialCategory,SUM(f.Amount) AS ActualExpense
+FROM dbo.FactFinancials f
+JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey
+WHERE a.FinancialCategory IN ('COGS','Operating Expenses','Other Expenses')
+GROUP BY a.AccountCode,a.AccountName,a.FinancialCategory
+ORDER BY ActualExpense DESC;
+GO
+
+-----------------------------------------------------------------------
+-- 20 BUDGET VS ACTUAL BY FINANCIAL CATEGORY
+-----------------------------------------------------------------------
+WITH Actuals AS
+(
+ SELECT a.FinancialCategory,SUM(f.Amount) AS ActualAmount
+ FROM dbo.FactFinancials f JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey
+ GROUP BY a.FinancialCategory
+),
+Budgets AS
+(
+ SELECT a.FinancialCategory,SUM(b.BudgetAmount) AS BudgetAmount
+ FROM dbo.FactBudget b JOIN dbo.DimAccount a ON a.AccountKey=b.AccountKey
+ GROUP BY a.FinancialCategory
+)
+SELECT COALESCE(x.FinancialCategory,y.FinancialCategory) AS FinancialCategory,
+       ISNULL(x.ActualAmount,0) AS ActualAmount,
+       ISNULL(y.BudgetAmount,0) AS BudgetAmount,
+       ISNULL(x.ActualAmount,0)-ISNULL(y.BudgetAmount,0) AS Variance
+FROM Actuals x
+FULL OUTER JOIN Budgets y ON y.FinancialCategory=x.FinancialCategory
+ORDER BY FinancialCategory;
+GO
+
+-----------------------------------------------------------------------
+-- 21 TABLE INVENTORY
+-----------------------------------------------------------------------
+SELECT TABLE_SCHEMA,TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_TYPE='BASE TABLE'
+ORDER BY TABLE_SCHEMA,TABLE_NAME;
+GO
+
+-----------------------------------------------------------------------
+-- 22 ROW COUNTS FOR ALL SEVEN TABLES
+-----------------------------------------------------------------------
+SELECT 'DimDate' AS TableName,COUNT_BIG(*) AS RowCount FROM dbo.DimDate
+UNION ALL SELECT 'DimAccount',COUNT_BIG(*) FROM dbo.DimAccount
+UNION ALL SELECT 'DimBusinessUnit',COUNT_BIG(*) FROM dbo.DimBusinessUnit
+UNION ALL SELECT 'DimDepartment',COUNT_BIG(*) FROM dbo.DimDepartment
+UNION ALL SELECT 'DimProduct',COUNT_BIG(*) FROM dbo.DimProduct
+UNION ALL SELECT 'FactFinancials',COUNT_BIG(*) FROM dbo.FactFinancials
+UNION ALL SELECT 'FactBudget',COUNT_BIG(*) FROM dbo.FactBudget;
+GO
+
+-----------------------------------------------------------------------
+-- 23 FOREIGN KEY / ORPHAN CHECKS (each query should return zero rows)
+-----------------------------------------------------------------------
+SELECT f.* FROM dbo.FactFinancials f
+LEFT JOIN dbo.DimDate d ON d.DateKey=f.DateKey WHERE d.DateKey IS NULL;
+
+SELECT f.* FROM dbo.FactFinancials f
+LEFT JOIN dbo.DimAccount a ON a.AccountKey=f.AccountKey WHERE a.AccountKey IS NULL;
+
+SELECT b.* FROM dbo.FactBudget b
+LEFT JOIN dbo.DimDate d ON d.DateKey=b.DateKey WHERE d.DateKey IS NULL;
+
+SELECT b.* FROM dbo.FactBudget b
+LEFT JOIN dbo.DimAccount a ON a.AccountKey=b.AccountKey WHERE a.AccountKey IS NULL;
+GO
+
+/*
+PROJECT FACTS / MODEL NOTES
+
+- Five dimensions: DimDate, DimAccount, DimBusinessUnit, DimDepartment, DimProduct.
+- Two facts: FactFinancials and FactBudget.
+- Ten active one-to-many relationships in Power BI: each dimension connects
+  separately to both fact tables. There is no direct fact-to-fact relationship.
+- Fact grain is monthly reporting period + account + business unit +
+  department + product. P000 is the general / not-applicable product member.
+- DimDate was upgraded from 48 monthly records to a daily calendar with
+  1,461 dates from 2023-01-01 through 2026-12-31. The fact tables were not
+  changed by that calendar upgrade.
+- The original loaded project had 16,312 rows in each fact table.
+- Recorded raw totals: FactFinancials = PKR 1,262,109,059.73;
+  FactBudget = PKR 1,365,497,898.62. These are raw stored amount totals,
+  not Net Revenue or Net Profit.
+- Original FactFinancials / FactBudget generation code was not available
+  in the attached files; do not treat this reference as the original
+  synthetic-data generator.
+*/
