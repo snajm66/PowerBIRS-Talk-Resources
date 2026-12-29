@@ -1,0 +1,164 @@
+PAKTRADE FINANCIAL ANALYSIS DASHBOARD COMPLETE DAX MEASURES REFERENCE
+Power BI Report Server Desktop | Currency: PKR | Total: 28 measures
+
+Create these measures in the Financial Measures table and assign the
+Display Folder shown. Page 3 reuses existing measures; no duplicate
+measures are required.
+
+============================================================ 00 - BASE
+MEASURES (4)
+============================================================
+
+Total Actual Amount = SUM ( FactFinancials[Amount] )
+
+Total Budget Amount = SUM ( FactBudget[BudgetAmount] )
+
+Actual Record Count = COUNTROWS ( FactFinancials )
+
+Budget Record Count = COUNTROWS ( FactBudget )
+
+============================================================ 01 -
+FINANCIAL EXECUTIVE SUMMARY (13)
+============================================================
+
+Net Revenue = CALCULATE ( [Total Actual Amount], DimAccount[AccountCode]
+= “4001” ) - CALCULATE ( [Total Actual Amount], DimAccount[AccountCode]
+= “4002” ) - CALCULATE ( [Total Actual Amount], DimAccount[AccountCode]
+= “4003” )
+
+Cost of Goods Sold = CALCULATE ( [Total Actual Amount],
+DimAccount[FinancialCategory] = “COGS” )
+
+Gross Profit = [Net Revenue] - [Cost of Goods Sold]
+
+Operating Expenses = CALCULATE ( [Total Actual Amount],
+DimAccount[FinancialCategory] = “Operating Expenses” )
+
+Operating Profit = [Gross Profit] - [Operating Expenses]
+
+Other Income = CALCULATE ( [Total Actual Amount],
+DimAccount[FinancialCategory] = “Other Income” )
+
+Other Expenses = CALCULATE ( [Total Actual Amount],
+DimAccount[FinancialCategory] = “Other Expenses” )
+
+Profit Before Tax = [Operating Profit] + [Other Income] - [Other
+Expenses]
+
+Income Tax = CALCULATE ( [Total Actual Amount],
+DimAccount[FinancialCategory] = “Income Tax” )
+
+Net Profit = [Profit Before Tax] - [Income Tax]
+
+Gross Profit Margin % = DIVIDE ( [Gross Profit], [Net Revenue], 0 )
+
+Operating Profit Margin % = DIVIDE ( [Operating Profit], [Net Revenue],
+0 )
+
+Net Profit Margin % = DIVIDE ( [Net Profit], [Net Revenue], 0 )
+
+============================================================ 02 -
+REVENUE & EXPENSE ANALYSIS (3)
+============================================================
+
+Sales Returns = CALCULATE ( [Total Actual Amount],
+DimAccount[AccountCode] = “4002” )
+
+Sales Discounts = CALCULATE ( [Total Actual Amount],
+DimAccount[AccountCode] = “4003” )
+
+Total Expenses = [Cost of Goods Sold] + [Operating Expenses]
+
+============================================================ 03 -
+PROFITABILITY ANALYSIS
+============================================================
+
+No additional measures are required. Reuse: [Gross Profit] [Operating
+Profit] [Net Profit] [Gross Profit Margin %] [Operating Profit Margin %]
+[Net Profit Margin %]
+
+============================================================ 04 - BUDGET
+VS ACTUAL ANALYSIS (6)
+============================================================
+
+Budget Net Revenue = CALCULATE ( [Total Budget Amount],
+DimAccount[AccountCode] = “4001” ) - CALCULATE ( [Total Budget Amount],
+DimAccount[AccountCode] = “4002” ) - CALCULATE ( [Total Budget Amount],
+DimAccount[AccountCode] = “4003” )
+
+Budget Total Expenses = CALCULATE ( [Total Budget Amount],
+DimAccount[FinancialCategory] IN { “COGS”, “Operating Expenses”, “Other
+Expenses” } )
+
+Revenue Variance = [Net Revenue] - [Budget Net Revenue]
+
+Revenue Variance % = DIVIDE ( [Revenue Variance], [Budget Net Revenue],
+0 )
+
+Expense Variance = [Total Expenses] + [Other Expenses] - [Budget Total
+Expenses]
+
+Expense Variance % = DIVIDE ( [Expense Variance], [Budget Total
+Expenses], 0 )
+
+============================================================ 05 -
+FINANCIAL TRENDS & ANALYSIS (2)
+============================================================
+
+Rolling 12-Month Net Profit = VAR CurrentDate = MAX ( DimDate[FullDate]
+) VAR StartDate = EOMONTH ( CurrentDate, -12 ) RETURN CALCULATE ( [Net
+Profit], FILTER ( ALL ( DimDate ), DimDate[FullDate] > StartDate &&
+DimDate[FullDate] <= CurrentDate ) )
+
+Net Revenue YoY Growth % = VAR PreviousYearRevenue = CALCULATE ( [Net
+Revenue], SAMEPERIODLASTYEAR ( DimDate[FullDate] ) ) RETURN IF ( ISBLANK
+( PreviousYearRevenue ), BLANK (), DIVIDE ( [Net Revenue] -
+PreviousYearRevenue, PreviousYearRevenue ) )
+
+============================================================ PAGE USAGE
+SUMMARY ============================================================
+
+PAGE 1 - FINANCIAL EXECUTIVE SUMMARY [Net Revenue] [Gross Profit]
+[Operating Profit] [Operating Expenses] [Net Profit] [Net Profit Margin
+%] Also available for supporting analysis: [Cost of Goods Sold], [Other
+Income], [Other Expenses], [Profit Before Tax], [Income Tax], [Gross
+Profit Margin %], [Operating Profit Margin %].
+
+PAGE 2 - REVENUE & EXPENSE ANALYSIS [Net Revenue] [Sales Returns] [Sales
+Discounts] [Cost of Goods Sold] [Operating Expenses] [Other Expenses]
+[Total Expenses]
+
+PAGE 3 - PROFITABILITY ANALYSIS [Gross Profit] [Operating Profit] [Net
+Profit] [Gross Profit Margin %] [Operating Profit Margin %] [Net Profit
+Margin %]
+
+PAGE 4 - BUDGET VS ACTUAL ANALYSIS [Budget Net Revenue] [Net Revenue]
+[Revenue Variance] [Revenue Variance %] [Budget Total Expenses] [Expense
+Variance] [Expense Variance %]
+
+PAGE 5 - FINANCIAL TRENDS & ANALYSIS [Net Revenue] [Net Profit] [Rolling
+12-Month Net Profit] [Net Revenue YoY Growth %] [Gross Profit Margin %]
+[Operating Profit Margin %] [Net Profit Margin %]
+
+============================================================ BUSINESS
+INTERPRETATION AND FILTERING NOTES
+============================================================
+
+Revenue Variance = Actual Revenue - Budget Revenue Positive revenue
+variance is favourable. Negative revenue variance is unfavourable.
+
+Expense Variance = Actual Expenses - Budget Expenses Negative expense
+variance is favourable (spending below budget). Positive expense
+variance is unfavourable (spending above budget).
+
+Expense variance includes COGS, Operating Expenses and Other Expenses.
+Income Tax is excluded from Budget Total Expenses and Expense Variance.
+
+For expense visuals, apply visual-level filters for the intended expense
+categories. Do not use an unfiltered Total Actual Amount in an expense
+visual, because it can include revenue and other financial categories.
+
+The dataset does not contain quantity or unit-price fields.
+Price-versus- quantity variance analysis is not supported by this model.
+
+END OF DOCUMENT
