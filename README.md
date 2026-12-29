@@ -1,5 +1,9 @@
 # Power BI Talk with Syed — Resource Library
 
+<p align="center">
+  <img src="assets/powerbi-talk-repository-banner.webp" alt="Power BI Talk with Syed — From Business Problems to Practical BI Solutions" width="100%">
+</p>
+
 Free learning resources for Power BI Report Server, DAX, SQL Server, data modelling and practical corporate and banking analytics.
 
 **Channel:** [Power BI Talk with Syed](https://www.youtube.com/@PBIRSTalk)  
