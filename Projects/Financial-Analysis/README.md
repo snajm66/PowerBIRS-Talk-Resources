@@ -4,8 +4,7 @@
 A five-page financial dashboard for the fictional PakTrade Distribution (Pvt.) Ltd. The project uses simulated PKR financial data for training and demonstration.
 
 ## Resources
-- Power BI template: [Power-BI/Financial Analysis.pbit](Power-BI/Financial%20Analysis.pbit)
-- Power BI template folder guide: [Power-BI/README.md](Power-BI/README.md)
+- Power BI template: [Templates/Financial-Analysis/Financial Analysis.pbit](../../Templates/Financial-Analysis/Financial%20Analysis.pbit)
 - Consolidated SQL query reference: [SQL/PAKTRADE_FinancialAnalysisDB_All_SQL_Queries.txt](SQL/PAKTRADE_FinancialAnalysisDB_All_SQL_Queries.txt)
 - DAX measures: [PAKTRADE_All_DAX_Measures.txt](../../DAX-Formulas/PAKTRADE_All_DAX_Measures.txt)
 
