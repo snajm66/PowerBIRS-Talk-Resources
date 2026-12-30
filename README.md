@@ -68,12 +68,17 @@ The table below preserves the channel's supplied video index. Resource links poi
 
 | # | Status | Video / Topic | Repository resources |
 |---:|---|---|---|
+| 42 | Published | Supply Chain Dashboard in Power BI (Part 3): Logistics & Supplier Performance \\| In Urdu | [Project resources](Projects/Supply-Chain/) · [Watch video](https://www.youtube.com/watch?v=QxgDYr7gdu8) |
+| 41 | Published | Supply Chain Dashboard Part 2: Quality & Production Metrics | [Project resources](Projects/Supply-Chain/) · [Watch video](https://www.youtube.com/watch?v=KxqTG8CfkwY) |
+| 40 | Published | Supply Chain Dashboard in Power BI (Part 1): Executive Overview & KPIs \\| In Urdu | [Project resources](Projects/Supply-Chain/) · [Watch video](https://www.youtube.com/watch?v=hwKU2TtlJkY) |
+| 39 | Published | Treasury & Liquidity Management Dashboard in Power BI RS Desktop \\| In Urdu | [Project resources](Projects/Banking/Treasury-Liquidity/) · [Watch video](https://www.youtube.com/watch?v=52D_9TfZVkM) |
+| 38 | Published | Corporate Banking Portfolio & Exposure Dashboard Part 2 | [Project resources](Projects/Banking/Corporate-Banking/) · [Watch video](https://www.youtube.com/watch?v=RIBnOs7h8ms) |
+| 37 | Published | Corporate Banking Dashboard in Power BI \\| SQL & DAX (Urdu) Part 1 | [Project resources](Projects/Banking/Corporate-Banking/) · [Watch video](https://www.youtube.com/watch?v=6Z7tvVbqD_o) |
+| 36 | Published | Banking Product Profitability Dashboard \\| Power BI Report Server Desktop (Urdu) | [Power BI template](Projects/Banking/Banking-Products-Profitability/Power-BI/) · [Watch video](https://www.youtube.com/watch?v=K7QzqDuzvv8) |
 | 36 | Published | Banking Product Profitability Dashboard \| Power BI Report Server Desktop (Urdu) | [Power BI template](Projects/Banking/Banking-Products-Profitability/Power-BI/) · [Watch video](https://www.youtube.com/watch?v=K7QzqDuzvv8) |
 | 42 | Published | Supply Chain Dashboard in Power BI (Part 3): Logistics & Supplier Performance \| In Urdu | [Project resources](Projects/Supply-Chain/) · [Watch video](https://www.youtube.com/watch?v=QxgDYr7gdu8) |
-| 41 | Published | Supply Chain Dashboard Part 2: Quality & Production Metrics | [Project resources](Projects/Supply-Chain/) · [Watch video](https://www.youtube.com/watch?v=KxqTG8CfkwY) |
 | 40 | Published | Supply Chain Dashboard in Power BI (Part 1): Executive Overview & KPIs \| In Urdu | [Project resources](Projects/Supply-Chain/) · [Watch video](https://www.youtube.com/watch?v=hwKU2TtlJkY) |
 | 39 | Published | Treasury & Liquidity Management Dashboard in Power BI RS Desktop \| In Urdu | [Project resources](Projects/Banking/Treasury-Liquidity/) · [Watch video](https://www.youtube.com/watch?v=52D_9TfZVkM) |
-| 38 | Published | Corporate Banking Portfolio & Exposure Dashboard Part 2 | [Project resources](Projects/Banking/Corporate-Banking/) · [Watch video](https://www.youtube.com/watch?v=RIBnOs7h8ms) |
 | 37 | Published | Corporate Banking Dashboard in Power BI \| SQL & DAX (Urdu) Part 1 | [Project resources](Projects/Banking/Corporate-Banking/) · [Watch video](https://www.youtube.com/watch?v=6Z7tvVbqD_o) |
 | 35 | Published | Bank Service Quality & Customer Experience Dashboard in Power BI — Complete Tutorial | [Template](Projects/Banking/Service-Quality/Power-BI/) · [Dataset](Projects/Banking/Service-Quality/Datasets/) |
 | 34 | Published | Customer Intelligence Dashboard in Power BI — DAX Banking Analytics Tutorial | [Template](Projects/Banking/Customer-Intelligence/Power-BI/) · [DAX references](DAX-Formulas/) |
