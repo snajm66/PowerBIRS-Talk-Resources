@@ -43,7 +43,7 @@ Free learning resources for Power BI Report Server, DAX, SQL Server, data modell
 
 | Project | Resources |
 |---|---|
-| [Financial Analysis Dashboard](Projects/Financial-Analysis/) | Power BI template, SQL reference and DAX measures |
+| [Financial Analysis Dashboard](Projects/Financial-Analysis/) | [Power BI template](Projects/Financial-Analysis/Power-BI/) · [SQL reference](Projects/Financial-Analysis/SQL/) · [DAX measures](DAX-Formulas/PAKTRADE_All_DAX_Measures.txt) |
 | [Supply Chain Dashboard](Projects/Supply-Chain/) | Power BI report and DAX reference |
 
 ## DAX Reference Library
