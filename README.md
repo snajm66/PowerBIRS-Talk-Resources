@@ -21,6 +21,7 @@ Free learning resources for Power BI Report Server, DAX, SQL Server, data modell
 | Power BI and banking dashboard projects | [Projects/Banking](Projects/Banking/) |
 | Financial Analysis Dashboard | [Projects/Financial-Analysis](Projects/Financial-Analysis/) |
 | Supply Chain Dashboard | [Projects/Supply-Chain](Projects/Supply-Chain/) |
+| Power BI report templates for completed projects | [Templates](Templates/) |
 | DAX references and measure libraries | [DAX-Formulas](DAX-Formulas/) |
 | Power BI Report Server guides | [PBIRS-Administration](PBIRS-Administration/) |
 | Claude AI tutorial resources | [Claude-AI-Tutorials](Claude-AI-Tutorials/) |
@@ -43,7 +44,7 @@ Free learning resources for Power BI Report Server, DAX, SQL Server, data modell
 
 | Project | Resources |
 |---|---|
-| [Financial Analysis Dashboard](Projects/Financial-Analysis/) | [Power BI template](Projects/Financial-Analysis/Power-BI/) · [SQL reference](Projects/Financial-Analysis/SQL/) · [DAX measures](DAX-Formulas/PAKTRADE_All_DAX_Measures.txt) |
+| [Financial Analysis Dashboard](Projects/Financial-Analysis/) | [Power BI template](Templates/Financial-Analysis/) · [SQL reference](Projects/Financial-Analysis/SQL/) · [DAX measures](DAX-Formulas/PAKTRADE_All_DAX_Measures.txt) |
 | [Supply Chain Dashboard](Projects/Supply-Chain/) | Power BI report and DAX reference |
 
 ## DAX Reference Library
@@ -119,7 +120,8 @@ The table below preserves the channel's supplied video index. Resource links poi
 
 ## Repository Conventions
 
-- Keep each project’s PBIX/PBIT, datasets, SQL, DAX notes and documentation in that project's folder.
+- Store completed Power BI .PBIT templates centrally under [Templates](Templates/), using one subfolder per project.
+- Keep each project's datasets, SQL, DAX notes, screenshots and documentation in that project's folder.
 - Keep shared DAX learning references in [DAX-Formulas](DAX-Formulas/).
 - Use clear file names and numbered SQL scripts where execution order matters.
 - Include a short README in every substantial project folder.
